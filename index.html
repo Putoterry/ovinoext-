@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14532d">
+<title>OvinoExt</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f7f0;color:#14261a;font-size:18px}
+header{background:#14532d;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:26px}header p{margin:2px 0 0;font-size:14px;opacity:.9}
+nav{display:flex;gap:6px;overflow-x:auto;background:#1b6b3a;padding:8px;position:sticky;top:74px;z-index:5}
+nav button{flex:1 0 auto;background:#fff;color:#14532d;border:0;border-radius:12px;padding:14px 10px;font-size:17px;font-weight:700}
+nav button.act{background:#fbbf24;color:#14261a}
+main{padding:14px;max-width:760px;margin:auto}
+section{display:none}section.act{display:block}
+.card{background:#fff;border-radius:16px;padding:16px;margin:0 0 14px;box-shadow:0 1px 5px #0002}
+h2{margin:0 0 12px;font-size:22px}label{display:block;font-weight:700;margin:12px 0 5px}
+input,select,textarea{width:100%;padding:15px;font-size:19px;border:2px solid #9db8a4;border-radius:12px;background:#fff}
+button.big{width:100%;padding:17px;font-size:20px;font-weight:800;border:0;border-radius:14px;background:#15803d;color:#fff;margin-top:14px}
+button.sec{background:#e7f0e8;color:#14532d}button.warn{background:#b91c1c}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.item{border-top:1px solid #dde7dd;padding:13px 0}.item b{font-size:19px}
+.small{font-size:15px;color:#4b5d50}.pill{display:inline-block;background:#dcfce7;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700}
+.pill.red{background:#fee2e2}.msg{padding:13px;border-radius:12px;margin:12px 0;font-weight:700;display:none}
+.msg.ok{display:block;background:#dcfce7}.msg.err{display:block;background:#fee2e2}
+.bigstat{font-size:46px;font-weight:900;text-align:center}.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+.stats div{background:#eef6ee;border-radius:12px;padding:10px}.stats b{font-size:24px;display:block}
+.seg{display:flex;gap:8px}.seg button{flex:1;padding:16px;font-size:19px;font-weight:800;border-radius:12px;border:2px solid #15803d;background:#fff;color:#14532d}
+.seg button.act{background:#15803d;color:#fff}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9px;text-align:left}
+#printArea{display:none}
+@media print{body>*{display:none!important}#printArea{display:block!important}}
+</style></head><body>
+<header><h1>🐑 OvinoExt</h1><p id="hdrFarm">Sin cobertura también funciona · datos solo en este móvil</p></header>
+<nav id="nav"></nav>
+<main>
+<div id="msg" class="msg"></div>
+
+<section id="tab-inicio">
+ <div class="card"><h2>Explotación activa</h2>
+  <select id="farmSel"></select>
+  <label>Nueva explotación</label><input id="farmNew" placeholder="Nombre">
+  <button class="big" onclick="addFarm()">Añadir explotación</button>
+  <label>Renombrar la activa</label><input id="farmRename">
+  <button class="big sec" onclick="renameFarm()">Guardar nombre</button>
+ </div>
+ <div class="card"><h2>Resumen</h2><div id="summary"></div></div>
+ <div class="card"><h2>Copia de seguridad</h2>
+  <p class="small">Los datos viven solo en este móvil. Exporta una copia de vez en cuando y guárdala donde quieras.</p>
+  <button class="big" onclick="exportJSON()">Exportar copia (JSON)</button>
+  <label>Importar copia</label><input type="file" id="importFile" accept=".json,application/json">
+  <button class="big sec" onclick="importJSON()">Importar copia</button>
+ </div>
+</section>
+
+<section id="tab-rebano">
+ <div class="card"><h2>Alta de animal</h2>
+  <label>Crotal</label><input id="aCrotal" placeholder="ES 100012345678" autocomplete="off">
+  <div class="row"><div><label>Sexo</label><select id="aSex"><option value="H">Hembra</option><option value="M">Macho</option></select></div>
+  <div><label>Nacimiento (opcional)</label><input id="aBirth" type="date"></div></div>
+  <label>Estado</label><select id="aState"><option>Viva</option><option>Preñada</option><option>Enferma</option><option>Recría</option><option>Semental</option></select>
+  <button class="big" onclick="addAnimal()">Dar de alta</button>
+ </div>
+ <div class="card"><h2>Buscar en el rebaño</h2>
+  <input id="search" placeholder="Buscar por crotal…" oninput="renderAnimals()">
+  <div id="animals"></div>
+ </div>
+ <div class="card"><h2>Importar CSV del lector</h2>
+  <p class="small">Sube o pega el CSV del lector. Detecto los crotales ES en cualquier columna y doy de alta los nuevos en la explotación activa.</p>
+  <input type="file" id="csvFile" accept=".csv,.txt,text/csv">
+  <label>O pega el contenido</label><textarea id="csvText" rows="4" placeholder="ES100012345678;..."></textarea>
+  <button class="big" onclick="importCSV()">Importar crotales</button>
+  <div id="csvResult"></div>
+ </div>
+</section>
+
+<section id="tab-bajas">
+ <div class="card"><h2>Dar de baja</h2>
+  <label>Crotal</label><input id="bCrotal" placeholder="ES 100012345678" list="aliveList"><datalist id="aliveList"></datalist>
+  <div class="row"><div><label>Fecha</label><input id="bDate" type="date"></div>
+  <div><label>Motivo</label><select id="bReason"><option>Muerte</option><option>Venta</option><option>Sacrificio</option><option>Desaparición</option><option>Otro</option></select></div></div>
+  <label><input type="checkbox" id="bGoat" style="width:auto;transform:scale(1.6);margin-right:10px">Es CABRA</label>
+  <button class="big warn" onclick="addBaja()">Registrar baja</button>
+ </div>
+ <div class="card"><h2>Bajas por trimestre</h2>
+  <div class="row"><div><label>Año</label><input id="qYear" type="number"></div>
+  <div><label>Trimestre</label><select id="qQ"><option value="1">1.º</option><option value="2">2.º</option><option value="3">3.º</option><option value="4">4.º</option></select></div></div>
+  <button class="big sec" onclick="renderBajas()">Ver bajas</button>
+  <div id="bajasList"></div>
+  <button class="big" onclick="exportBajasCSV()">Exportar CSV</button>
+  <button class="big sec" onclick="printBajas()">Imprimir / guardar PDF</button>
+ </div>
+</section>
+
+<section id="tab-partos">
+ <div class="card"><h2>Registrar parto</h2>
+  <label>Crotal de la madre</label><input id="pMother" placeholder="ES 100012345678" list="aliveList">
+  <div class="row"><div><label>Fecha</label><input id="pDate" type="date"></div>
+  <div><label>N.º corderos</label><input id="pNum" type="number" min="1" value="1"></div></div>
+  <div class="row"><div><label>Vivos</label><input id="pAlive" type="number" min="0" value="1"></div>
+  <div><label>Muertos</label><input id="pDead" type="number" min="0" value="0"></div></div>
+  <label>Sexo (si se sabe)</label><select id="pSex"><option value="">Sin anotar</option><option>Macho</option><option>Hembra</option><option>Mixto</option></select>
+  <button class="big" onclick="addParto()">Guardar parto</button>
+ </div>
+ <div class="card"><h2>Partos</h2><div id="partosList"></div></div>
+</section>
+
+<section id="tab-pesos">
+ <div class="card"><h2>Peso de corderos</h2>
+  <label>Media objetivo (kg)</label><input id="wTarget" type="number" step="0.1" value="15" oninput="renderWeights()">
+  <div class="seg" style="margin-top:8px">
+   <button onclick="setTarget(15)">15</button><button onclick="setTarget(18)">18</button>
+   <button onclick="setTarget(20)">20</button><button onclick="setTarget(25)">25</button></div>
+  <label>Peso (kg)</label><input id="wKg" type="number" step="0.1" inputmode="decimal" placeholder="15,5">
+  <label>Sexo</label><div class="seg"><button id="wM" onclick="setWSex('M')">♂ Macho</button><button id="wH" onclick="setWSex('H')">♀ Hembra</button></div>
+  <button class="big" onclick="addWeight()">Añadir cordero</button>
+  <button class="big sec" onclick="undoWeight()">Deshacer último</button>
+ </div>
+ <div class="card"><div class="stats">
+   <div><b id="wCount">0</b>corderos</div><div><b id="wTotal">0</b>kg total</div><div><b id="wAvg">–</b>media kg</div></div>
+  <div class="bigstat" id="wAvgBig">–</div><div id="wGuide" style="text-align:center;font-weight:700"></div>
+  <div id="wList"></div>
+  <button class="big" onclick="saveSession()">Guardar sesión</button>
+  <button class="big sec" onclick="exportWeightsCSV()">Exportar sesión CSV</button>
+  <button class="big sec" onclick="newSession()">Sesión nueva (vaciar)</button>
+ </div>
+ <div class="card"><h2>Sesiones guardadas</h2><div id="sessions"></div></div>
+</section>
+</main>
+<div id="printArea"></div>
+
+<script>
+"use strict";
+const KEY="ovinoext_v1";
+let DB=load();
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.farms)return d}catch(e){}
+ return{farms:[{id:1,name:"Maria Mateo"},{id:2,name:"Pablo Molina"},{id:3,name:"AGROSANTANA"}],
+ activeFarm:1,animals:[],bajas:[],partos:[],sessions:[],weights:[],wSex:"M",nextId:100};}
+function save(){localStorage.setItem(KEY,JSON.stringify(DB))}
+function farm(){return DB.farms.find(f=>f.id===DB.activeFarm)||DB.farms[0]}
+function msg(t,ok){const m=document.getElementById("msg");m.textContent=t;m.className="msg "+(ok?"ok":"err");window.scrollTo(0,0)}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function normCrotal(s){const d=String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+ const m=d.match(/^ES(\d{9,14})$/);return m?"ES "+m[1]:null}
+function today(){return new Date().toISOString().slice(0,10)}
+function fmt(n,d=2){return Number(n).toLocaleString("es-ES",{minimumFractionDigits:d,maximumFractionDigits:d})}
+function download(name,text,type){const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([text],{type:type||"text/plain;charset=utf-8"}));a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+
+/* navegación */
+const TABS=[["inicio","Inicio"],["rebano","Rebaño"],["bajas","Bajas"],["partos","Partos"],["pesos","Pesos"]];
+document.getElementById("nav").innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" onclick="showTab('${t[0]}')">${t[1]}</button>`).join("");
+function showTab(id){document.querySelectorAll("section").forEach(s=>s.classList.toggle("act",s.id==="tab-"+id));
+ document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("act",b.dataset.tab===id));renderAll()}
+
+/* explotaciones */
+function addFarm(){const n=document.getElementById("farmNew").value.trim();if(!n)return msg("Escribe el nombre de la explotación.",false);
+ const f={id:DB.nextId++,name:n};DB.farms.push(f);DB.activeFarm=f.id;save();renderAll();msg("Explotación añadida: "+n,true)}
+function renameFarm(){const n=document.getElementById("farmRename").value.trim();if(!n)return msg("Escribe el nuevo nombre.",false);
+ farm().name=n;save();renderAll();msg("Nombre guardado.",true)}
+
+/* animales */
+function aliveAnimals(){return DB.animals.filter(a=>a.farmId===DB.activeFarm&&a.alive)}
+function addAnimal(){const c=normCrotal(document.getElementById("aCrotal").value);
+ if(!c)return msg("Crotal no válido: debe ser ES seguido de dígitos (ej. ES 100012345678).",false);
+ if(DB.animals.some(a=>a.farmId===DB.activeFarm&&a.crotal===c&&a.alive))
+   return msg("Ese crotal ya está dado de alta en "+farm().name+". No lo he duplicado.",false);
+ DB.animals.push({id:DB.nextId++,farmId:DB.activeFarm,crotal:c,sex:document.getElementById("aSex").value,
+  birth:document.getElementById("aBirth").value,state:document.getElementById("aState").value,alive:true});
+ save();document.getElementById("aCrotal").value="";renderAll();msg("Alta guardada: "+c,true)}
+function editAnimal(id){const a=DB.animals.find(x=>x.id===id);if(!a)return;
+ const st=prompt("Estado de "+a.crotal+" (Viva, Preñada, Enferma, Recría, Semental):",a.state);
+ if(st===null)return;a.state=st.trim()||a.state;save();renderAll();msg("Ficha actualizada.",true)}
+function renderAnimals(){const q=document.getElementById("search").value.replace(/\s/g,"");
+ const list=aliveAnimals().filter(a=>!q||a.crotal.replace(/\s/g,"").includes(q));
+ document.getElementById("animals").innerHTML=list.length?list.map(a=>{
+  const ps=DB.partos.filter(p=>p.mother===a.crotal&&p.farmId===a.farmId);
+  return `<div class="item"><b>${esc(a.crotal)}</b> <span class="pill">${a.sex==="M"?"Macho":"Hembra"}</span>
+   <span class="pill">${esc(a.state)}</span><div class="small">${a.birth?"Nacimiento: "+esc(a.birth)+" · ":""}Partos registrados: ${ps.length}</div>
+   <button class="big sec" onclick="editAnimal(${a.id})">Editar ficha</button>
+   <button class="big warn" onclick="prefillBaja('${a.crotal}')">Dar de baja</button></div>`}).join("")
+  :'<p class="small">No hay animales que coincidan. Da de alta el primero arriba o importa el CSV del lector.</p>';
+ document.getElementById("aliveList").innerHTML=aliveAnimals().map(a=>`<option value="${esc(a.crotal)}">`).join("")}
+function prefillBaja(c){document.getElementById("bCrotal").value=c;showTab("bajas")}
+
+/* bajas */
+function quarterOf(date){const d=new Date(date+"T12:00:00");return{year:d.getFullYear(),q:Math.floor(d.getMonth()/3)+1}}
+function addBaja(){const c=normCrotal(document.getElementById("bCrotal").value);
+ if(!c)return msg("Crotal no válido: debe ser ES seguido de dígitos.",false);
+ const date=document.getElementById("bDate").value||today();
+ if(DB.bajas.some(b=>b.farmId===DB.activeFarm&&b.crotal===c&&b.date===date))
+   return msg("Esa baja ya estaba registrada ese día. No la he duplicado.",false);
+ DB.bajas.push({id:DB.nextId++,farmId:DB.activeFarm,crotal:c,date,
+  reason:document.getElementById("bReason").value,goat:document.getElementById("bGoat").checked});
+ const a=DB.animals.find(x=>x.farmId===DB.activeFarm&&x.crotal===c&&x.alive);if(a)a.alive=false;
+ save();document.getElementById("bCrotal").value="";renderAll();
+ const qq=quarterOf(date);msg("Baja registrada: "+c+" ("+qq.q+".º trimestre "+qq.year+").",true)}
+function bajasQuarter(){const y=+document.getElementById("qYear").value,q=+document.getElementById("qQ").value;
+ return DB.bajas.filter(b=>b.farmId===DB.activeFarm&&quarterOf(b.date).year===y&&quarterOf(b.date).q===q)
+  .sort((a,b)=>a.date.localeCompare(b.date))}
+function renderBajas(){const list=bajasQuarter();
+ document.getElementById("bajasList").innerHTML=`<p><b>Total: ${list.length} bajas</b> en ${esc(farm().name)}</p>`+
+ (list.length?list.map(b=>`<div class="item"><b>${esc(b.crotal)}</b> ${b.goat?'<span class="pill red">CABRA</span>':""}
+   <div class="small">${esc(b.date)} · ${esc(b.reason)}</div></div>`).join("")
+  :'<p class="small">Sin bajas en ese trimestre.</p>')}
+function exportBajasCSV(){const list=bajasQuarter();
+ const csv="EXPLOTACION;Numero de crotal;\n"+list.map(b=>`${farm().name};${b.crotal};${b.goat?"CABRA":""}`).join("\n");
+ download("bajas_"+farm().name.replace(/\s+/g,"_")+".csv","\ufeff"+csv,"text/csv;charset=utf-8");
+ msg("CSV de bajas descargado ("+list.length+").",true)}
+function printBajas(){const list=bajasQuarter();const y=document.getElementById("qYear").value,q=document.getElementById("qQ").value;
+ document.getElementById("printArea").innerHTML=`<h2>Bajas ${q}.º trimestre ${y} — ${esc(farm().name)}</h2>
+ <table><tr><th>EXPLOTACION</th><th>Numero de crotal</th><th></th></tr>
+ ${list.map(b=>`<tr><td>${esc(farm().name)}</td><td>${esc(b.crotal)}</td><td>${b.goat?"CABRA":""}</td></tr>`).join("")}
+ </table><p>Total: ${list.length}</p>`;window.print()}
+
+/* partos */
+function addParto(){const c=normCrotal(document.getElementById("pMother").value);
+ if(!c)return msg("Crotal de la madre no válido: ES seguido de dígitos.",false);
+ const num=+document.getElementById("pNum").value,alive=+document.getElementById("pAlive").value,dead=+document.getElementById("pDead").value;
+ if(!(num>=1))return msg("Indica cuántos corderos han nacido.",false);
+ DB.partos.push({id:DB.nextId++,farmId:DB.activeFarm,mother:c,date:document.getElementById("pDate").value||today(),
+  num,alive,dead,sex:document.getElementById("pSex").value});
+ save();renderAll();msg("Parto guardado: "+c+", "+num+" cordero(s).",true)}
+function renderPartos(){const list=DB.partos.filter(p=>p.farmId===DB.activeFarm).sort((a,b)=>b.date.localeCompare(a.date));
+ document.getElementById("partosList").innerHTML=list.length?list.map(p=>
+  `<div class="item"><b>${esc(p.mother)}</b><div class="small">${esc(p.date)} · ${p.num} cordero(s): ${p.alive} vivos, ${p.dead} muertos${p.sex?" · "+esc(p.sex):""}</div></div>`).join("")
+  :'<p class="small">Todavía no hay partos registrados en esta explotación.</p>'}
+
+/* pesos */
+function setTarget(v){document.getElementById("wTarget").value=v;renderWeights()}
+function setWSex(s){DB.wSex=s;save();renderWeights()}
+function addWeight(){const kg=parseFloat(String(document.getElementById("wKg").value).replace(",","."));
+ if(!(kg>0&&kg<80))return msg("Escribe un peso válido en kg.",false);
+ DB.weights.push({kg,sex:DB.wSex});save();document.getElementById("wKg").value="";renderWeights();
+ document.getElementById("wKg").focus()}
+function undoWeight(){DB.weights.pop();save();renderWeights()}
+function fixWeight(i){const v=prompt("Peso correcto (kg):",DB.weights[i].kg);if(v===null)return;
+ const kg=parseFloat(String(v).replace(",","."));if(kg>0){DB.weights[i].kg=kg;save();renderWeights()}}
+function weightStats(w){const n=w.length,total=w.reduce((s,x)=>s+x.kg,0);
+ return{n,total,avg:n?total/n:0}}
+function renderWeights(){const w=DB.weights,st=weightStats(w);
+ const target=parseFloat(document.getElementById("wTarget").value)||15;
+ document.getElementById("wM").classList.toggle("act",DB.wSex==="M");
+ document.getElementById("wH").classList.toggle("act",DB.wSex==="H");
+ document.getElementById("wCount").textContent=st.n;
+ document.getElementById("wTotal").textContent=fmt(st.total,1);
+ document.getElementById("wAvg").textContent=st.n?fmt(st.avg):"–";
+ document.getElementById("wAvgBig").textContent=st.n?fmt(st.avg)+" kg":"–";
+ let guide="";
+ if(st.n){const diff=st.avg-target;
+  if(Math.abs(diff)<0.005)guide="✅ Media exacta en el objetivo ("+fmt(target,1)+" kg).";
+  else{const ideal=target*(st.n+1)-st.total;
+   guide=(diff>0?"⬆️ Por encima":"⬇️ Por debajo")+" del objetivo en "+fmt(Math.abs(diff))+" kg. "+
+    (ideal>0?"El siguiente ideal: "+fmt(ideal,1)+" kg.":"Ni con uno muy ligero se arregla de golpe: mete corderos "+(diff>0?"ligeros":"pesados")+".")}}
+ document.getElementById("wGuide").textContent=guide;
+ document.getElementById("wList").innerHTML=w.map((x,i)=>
+  `<div class="item"><b>${i+1}. ${fmt(x.kg,1)} kg</b> ${x.sex==="M"?"♂ Macho":"♀ Hembra"}
+   <button class="sec" style="float:right;padding:10px 14px;border:0;border-radius:10px;font-weight:700" onclick="fixWeight(${i})">Corregir</button></div>`).join("");
+ const ss=DB.sessions.filter(s=>s.farmId===DB.activeFarm);
+ document.getElementById("sessions").innerHTML=ss.length?ss.slice().reverse().map(s=>{const a=weightStats(s.weights);
+  return `<div class="item"><b>${esc(s.date)}</b><div class="small">${a.n} corderos · ${fmt(a.total,1)} kg · media ${fmt(a.avg)} kg · objetivo ${fmt(s.target,1)} kg</div></div>`}).join("")
+  :'<p class="small">Sin sesiones guardadas todavía.</p>'}
+function saveSession(){if(!DB.weights.length)return msg("No hay corderos en la sesión.",false);
+ DB.sessions.push({id:DB.nextId++,farmId:DB.activeFarm,date:today(),
+  target:parseFloat(document.getElementById("wTarget").value)||15,weights:DB.weights.slice()});
+ save();renderWeights();msg("Sesión guardada.",true)}
+function newSession(){if(DB.weights.length&&!confirm("¿Vaciar la sesión actual? Guarda antes si la quieres conservar."))return;
+ DB.weights=[];save();renderWeights()}
+function exportWeightsCSV(){const csv="numero;peso_kg;sexo\n"+DB.weights.map((x,i)=>
+ `${i+1};${String(x.kg).replace(".",",")};${x.sex==="M"?"macho":"hembra"}`).join("\n");
+ download("pesaje_"+today()+".csv","\ufeff"+csv,"text/csv;charset=utf-8")}
+
+/* CSV lector */
+function extractCrotales(text){const found=new Set();
+ const re=/ES[\s\-]?(\d[\d\s\-]{8,16}\d)/gi;let m;
+ while((m=re.exec(text))){const c=normCrotal("ES"+m[1].replace(/\D/g,""));if(c)found.add(c)}
+ return[...found]}
+async function importCSV(){let text=document.getElementById("csvText").value;
+ const f=document.getElementById("csvFile").files[0];if(f)text=await f.text();
+ if(!text.trim())return msg("Sube el CSV o pega su contenido.",false);
+ const crotales=extractCrotales(text);let nuevos=0,dup=0;
+ for(const c of crotales){
+  if(DB.animals.some(a=>a.farmId===DB.activeFarm&&a.crotal===c&&a.alive))dup++;
+  else{DB.animals.push({id:DB.nextId++,farmId:DB.activeFarm,crotal:c,sex:"H",birth:"",state:"Viva",alive:true});nuevos++}}
+ save();renderAll();
+ document.getElementById("csvResult").innerHTML=
+  `<p><b>${crotales.length} crotales detectados:</b> ${nuevos} nuevos dados de alta en ${esc(farm().name)}, ${dup} ya estaban.</p>`;
+ msg("Importación terminada: "+nuevos+" nuevos, "+dup+" duplicados.",true)}
+
+/* copia de seguridad */
+function exportJSON(){download("ovinoext-copia-"+today()+".json",JSON.stringify(DB,null,2),"application/json")}
+async function importJSON(){const f=document.getElementById("importFile").files[0];
+ if(!f)return msg("Elige primero el archivo de copia.",false);
+ try{const d=JSON.parse(await f.text());if(!d.farms||!d.animals)throw 0;
+  if(!confirm("Esto sustituye los datos actuales por los de la copia. ¿Seguir?"))return;
+  DB=d;save();renderAll();msg("Copia importada.",true)}
+ catch(e){msg("Ese archivo no es una copia válida de OvinoExt.",false)}}
+
+/* render general */
+function renderAll(){
+ document.getElementById("hdrFarm").textContent=farm().name+" · datos solo en este móvil";
+ const sel=document.getElementById("farmSel");
+ sel.innerHTML=DB.farms.map(f=>`<option value="${f.id}" ${f.id===DB.activeFarm?"selected":""}>${esc(f.name)}</option>`).join("");
+ document.getElementById("farmRename").value=farm().name;
+ const alive=aliveAnimals().length;
+ const bajas=DB.bajas.filter(b=>b.farmId===DB.activeFarm).length;
+ const partos=DB.partos.filter(p=>p.farmId===DB.activeFarm).length;
+ document.getElementById("summary").innerHTML=
+  `<div class="stats"><div><b>${alive}</b>animales vivos</div><div><b>${bajas}</b>bajas</div><div><b>${partos}</b>partos</div></div>
+   <p class="small">Empieza dando de alta animales o importando el CSV del lector en la pestaña Rebaño.</p>`;
+ renderAnimals();renderBajas();renderPartos();renderWeights()}
+document.getElementById("farmSel").addEventListener("change",e=>{DB.activeFarm=+e.target.value;save();renderAll()});
+document.getElementById("bDate").value=today();document.getElementById("pDate").value=today();
+const now=new Date();document.getElementById("qYear").value=now.getFullYear();
+document.getElementById("qQ").value=Math.floor(now.getMonth()/3)+1;
+showTab("inicio");
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
+ navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script></body></html>
