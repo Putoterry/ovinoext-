@@ -59,6 +59,8 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
   <label>Crotal</label><input id="aCrotal" placeholder="ES 100012345678" autocomplete="off">
   <div class="row"><div><label>Sexo</label><select id="aSex"><option value="H">Hembra</option><option value="M">Macho</option></select></div>
   <div><label>Nacimiento (opcional)</label><input id="aBirth" type="date"></div></div>
+  <div class="row"><div><label>Lote / rebaño</label><input id="aLote" placeholder="Ej. Paridas"></div><div><label>Finca</label><input id="aFinca" placeholder="Ej. Las Cuestas"></div></div>
+  <div class="row"><div><label>Crotal madre</label><input id="aMadre" placeholder="Opcional"></div><div><label>Crotal padre</label><input id="aPadre" placeholder="Opcional"></div></div>
   <label>Estado</label><select id="aState"><option>Viva</option><option>Preñada</option><option>Enferma</option><option>Recría</option><option>Semental</option></select>
   <button class="big" onclick="addAnimal()">Dar de alta</button>
  </div>
@@ -127,16 +129,33 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
  </div>
  <div class="card"><h2>Sesiones guardadas</h2><div id="sessions"></div></div>
 </section>
+<section id="tab-sanidad">
+ <div class="card"><h2>Tratamiento / saneamiento</h2>
+  <label>Crotal (vacío = todo el lote)</label><input id="tCrotal" placeholder="ES 100012345678" list="aliveList">
+  <div class="row"><div><label>Fecha</label><input id="tDate" type="date"></div>
+  <div><label>Tipo</label><select id="tType"><option>Tratamiento</option><option>Saneamiento</option><option>Vacuna</option><option>Desparasitación</option><option>Enfermedad</option></select></div></div>
+  <label>Producto / detalle</label><input id="tDetail" placeholder="Ej. Ivermectina 5 ml">
+  <label>Fin del plazo de espera (opcional)</label><input id="tWait" type="date">
+  <button class="big" onclick="addTratamiento()">Guardar</button>
+ </div>
+ <div class="card"><h2>Historial sanitario</h2><div id="tratList"></div>
+  <button class="big sec" onclick="printTratamientos()">Imprimir / guardar PDF</button></div>
+</section>
+
+<section id="tab-datos">
+ <div class="card"><h2>Estadísticas de la explotación</h2><div id="stats"></div></div>
+ <div class="card"><h2>Madres que mejor crían</h2><div id="bestMothers"></div></div>
+</section>
 </main>
 <div id="printArea"></div>
 
 <script>
 "use strict";
 const KEY="ovinoext_v1";
-let DB=load();
+let DB=load();DB.eventos=DB.eventos||[];DB.tratamientos=DB.tratamientos||[];
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.farms)return d}catch(e){}
  return{farms:[{id:1,name:"Maria Mateo"},{id:2,name:"Pablo Molina"},{id:3,name:"AGROSANTANA"}],
- activeFarm:1,animals:[],bajas:[],partos:[],sessions:[],weights:[],wSex:"M",nextId:100};}
+ activeFarm:1,animals:[],bajas:[],partos:[],sessions:[],weights:[],eventos:[],tratamientos:[],wSex:"M",nextId:100};}
 function save(){localStorage.setItem(KEY,JSON.stringify(DB))}
 function farm(){return DB.farms.find(f=>f.id===DB.activeFarm)||DB.farms[0]}
 function msg(t,ok){const m=document.getElementById("msg");m.textContent=t;m.className="msg "+(ok?"ok":"err");window.scrollTo(0,0)}
@@ -150,7 +169,7 @@ function download(name,text,type){const a=document.createElement("a");
  setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 
 /* navegación */
-const TABS=[["inicio","Inicio"],["rebano","Rebaño"],["bajas","Bajas"],["partos","Partos"],["pesos","Pesos"]];
+const TABS=[["inicio","Inicio"],["rebano","Rebaño"],["bajas","Bajas"],["partos","Partos"],["pesos","Pesos"],["sanidad","Sanidad"],["datos","Datos"]];
 document.getElementById("nav").innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" onclick="showTab('${t[0]}')">${t[1]}</button>`).join("");
 function showTab(id){document.querySelectorAll("section").forEach(s=>s.classList.toggle("act",s.id==="tab-"+id));
  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("act",b.dataset.tab===id));renderAll()}
@@ -168,7 +187,7 @@ function addAnimal(){const c=normCrotal(document.getElementById("aCrotal").value
  if(DB.animals.some(a=>a.farmId===DB.activeFarm&&a.crotal===c&&a.alive))
    return msg("Ese crotal ya está dado de alta en "+farm().name+". No lo he duplicado.",false);
  DB.animals.push({id:DB.nextId++,farmId:DB.activeFarm,crotal:c,sex:document.getElementById("aSex").value,
-  birth:document.getElementById("aBirth").value,state:document.getElementById("aState").value,alive:true});
+  birth:document.getElementById("aBirth").value,state:document.getElementById("aState").value,alive:true,lote:document.getElementById("aLote").value.trim(),finca:document.getElementById("aFinca").value.trim(),madre:document.getElementById("aMadre").value.trim(),padre:document.getElementById("aPadre").value.trim()});
  save();document.getElementById("aCrotal").value="";renderAll();msg("Alta guardada: "+c,true)}
 function editAnimal(id){const a=DB.animals.find(x=>x.id===id);if(!a)return;
  const st=prompt("Estado de "+a.crotal+" (Viva, Preñada, Enferma, Recría, Semental):",a.state);
@@ -178,8 +197,9 @@ function renderAnimals(){const q=document.getElementById("search").value.replace
  document.getElementById("animals").innerHTML=list.length?list.map(a=>{
   const ps=DB.partos.filter(p=>p.mother===a.crotal&&p.farmId===a.farmId);
   return `<div class="item"><b>${esc(a.crotal)}</b> <span class="pill">${a.sex==="M"?"Macho":"Hembra"}</span>
-   <span class="pill">${esc(a.state)}</span><div class="small">${a.birth?"Nacimiento: "+esc(a.birth)+" · ":""}Partos registrados: ${ps.length}</div>
-   <button class="big sec" onclick="editAnimal(${a.id})">Editar ficha</button>
+   <span class="pill">${esc(a.state)}</span><div class="small">${a.birth?"Nacimiento: "+esc(a.birth)+" · ":""}${a.lote?"Lote: "+esc(a.lote)+" · ":""}${a.finca?"Finca: "+esc(a.finca)+" · ":""}Partos: ${ps.length}</div>
+   <button class="big sec" onclick="verFicha(${a.id})">Ver ficha e historial</button>
+   <button class="big sec" onclick="editAnimal(${a.id})">Editar estado</button>
    <button class="big warn" onclick="prefillBaja('${a.crotal}')">Dar de baja</button></div>`}).join("")
   :'<p class="small">No hay animales que coincidan. Da de alta el primero arriba o importa el CSV del lector.</p>';
  document.getElementById("aliveList").innerHTML=aliveAnimals().map(a=>`<option value="${esc(a.crotal)}">`).join("")}
@@ -289,6 +309,57 @@ async function importCSV(){let text=document.getElementById("csvText").value;
   `<p><b>${crotales.length} crotales detectados:</b> ${nuevos} nuevos dados de alta en ${esc(farm().name)}, ${dup} ya estaban.</p>`;
  msg("Importación terminada: "+nuevos+" nuevos, "+dup+" duplicados.",true)}
 
+/* ficha, eventos, sanidad y estadísticas */
+function verFicha(id){const a=DB.animals.find(x=>x.id===id);if(!a)return;
+ const ev=[];
+ DB.partos.filter(p=>p.farmId===a.farmId&&p.mother===a.crotal).forEach(p=>ev.push([p.date,"Parto: "+p.num+" cordero(s), "+p.alive+" vivos"]));
+ DB.tratamientos.filter(t=>t.farmId===a.farmId&&t.crotal===a.crotal).forEach(t=>ev.push([t.date,t.type+": "+t.detail]));
+ DB.eventos.filter(e=>e.farmId===a.farmId&&e.crotal===a.crotal).forEach(e=>ev.push([e.date,e.type+(e.detail?": "+e.detail:"")]));
+ DB.bajas.filter(b=>b.farmId===a.farmId&&b.crotal===a.crotal).forEach(b=>ev.push([b.date,"Baja: "+b.reason]));
+ ev.sort((x,y)=>y[0].localeCompare(x[0]));
+ const hijos=DB.animals.filter(x=>x.farmId===a.farmId&&(x.madre===a.crotal||x.padre===a.crotal)).length;
+ alert("FICHA "+a.crotal+"\n"+(a.sex==="M"?"Macho":"Hembra")+" · "+a.state+(a.birth?"\nNacimiento: "+a.birth:"")+(a.lote?"\nLote: "+a.lote:"")+(a.finca?"\nFinca: "+a.finca:"")+(a.madre?"\nMadre: "+a.madre:"")+(a.padre?"\nPadre: "+a.padre:"")+"\nHijos registrados: "+hijos+"\n\nHISTORIAL\n"+(ev.length?ev.map(e=>e[0]+" — "+e[1]).join("\n"):"Sin eventos todavía."));
+ const tipo=prompt("Añadir evento a "+a.crotal+" (Venta, Compra, Destete, Crotal perdido, Movimiento de finca, Nota) o cancela:","");
+ if(tipo&&tipo.trim()){const det=prompt("Detalle (precio, finca nueva, nota…):","")||"";
+  DB.eventos.push({id:DB.nextId++,farmId:a.farmId,crotal:a.crotal,date:today(),type:tipo.trim(),detail:det});
+  if(/^venta$/i.test(tipo.trim()))a.alive=false;
+  save();renderAll();msg("Evento guardado en la ficha de "+a.crotal+".",true)}}
+function addTratamiento(){const raw=document.getElementById("tCrotal").value.trim();
+ const c=raw?normCrotal(raw):"";
+ if(raw&&!c)return msg("Crotal no válido: ES seguido de dígitos, o déjalo vacío para todo el lote.",false);
+ const det=document.getElementById("tDetail").value.trim();
+ if(!det)return msg("Escribe el producto o detalle.",false);
+ DB.tratamientos.push({id:DB.nextId++,farmId:DB.activeFarm,crotal:c,date:document.getElementById("tDate").value||today(),
+  type:document.getElementById("tType").value,detail:det,wait:document.getElementById("tWait").value});
+ save();document.getElementById("tDetail").value="";renderAll();msg("Guardado en el historial sanitario.",true)}
+function renderTratamientos(){const list=DB.tratamientos.filter(t=>t.farmId===DB.activeFarm).sort((a,b)=>b.date.localeCompare(a.date));
+ document.getElementById("tratList").innerHTML=list.length?list.map(t=>
+  `<div class="item"><b>${esc(t.type)}</b> ${t.crotal?esc(t.crotal):'<span class="pill">Todo el lote</span>'}
+   <div class="small">${esc(t.date)} · ${esc(t.detail)}${t.wait?" · Espera hasta "+esc(t.wait):""}</div></div>`).join("")
+  :'<p class="small">Sin tratamientos registrados todavía.</p>'}
+function printTratamientos(){const list=DB.tratamientos.filter(t=>t.farmId===DB.activeFarm).sort((a,b)=>a.date.localeCompare(b.date));
+ document.getElementById("printArea").innerHTML=`<h2>Registro de tratamientos — ${esc(farm().name)}</h2>
+ <table><tr><th>Fecha</th><th>Crotal</th><th>Tipo</th><th>Detalle</th><th>Espera hasta</th></tr>
+ ${list.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.crotal||"Lote")}</td><td>${esc(t.type)}</td><td>${esc(t.detail)}</td><td>${esc(t.wait||"")}</td></tr>`).join("")}
+ </table>`;window.print()}
+function renderStats(){const alive=aliveAnimals();
+ const hembras=alive.filter(a=>a.sex==="H").length,machos=alive.length-hembras;
+ const bajasY=DB.bajas.filter(b=>b.farmId===DB.activeFarm&&quarterOf(b.date).year===new Date().getFullYear()).length;
+ const partos=DB.partos.filter(p=>p.farmId===DB.activeFarm);
+ const corderos=partos.reduce((s,p)=>s+(+p.alive||0),0);
+ const lotes={};alive.forEach(a=>{const k=a.lote||"Sin lote";lotes[k]=(lotes[k]||0)+1});
+ const fincas={};alive.forEach(a=>{const k=a.finca||"Sin finca";fincas[k]=(fincas[k]||0)+1});
+ document.getElementById("stats").innerHTML=
+  `<div class="stats"><div><b>${alive.length}</b>vivos</div><div><b>${hembras}</b>hembras</div><div><b>${machos}</b>machos</div></div>
+   <div class="stats" style="margin-top:8px"><div><b>${partos.length}</b>partos</div><div><b>${corderos}</b>corderos vivos</div><div><b>${bajasY}</b>bajas este año</div></div>
+   <p><b>Por lote:</b> ${Object.entries(lotes).map(([k,v])=>esc(k)+" ("+v+")").join(" · ")||"—"}</p>
+   <p><b>Por finca:</b> ${Object.entries(fincas).map(([k,v])=>esc(k)+" ("+v+")").join(" · ")||"—"}</p>`;
+ const madres={};partos.forEach(p=>{madres[p.mother]=madres[p.mother]||{p:0,c:0};madres[p.mother].p++;madres[p.mother].c+=+p.alive||0});
+ const top=Object.entries(madres).sort((a,b)=>b[1].c-a[1].c).slice(0,10);
+ document.getElementById("bestMothers").innerHTML=top.length?top.map(([c,m])=>
+  `<div class="item"><b>${esc(c)}</b><div class="small">${m.p} parto(s) · ${m.c} cordero(s) vivos</div></div>`).join("")
+  :'<p class="small">Registra partos y aquí verás qué madres crían mejor.</p>'}
+
 /* copia de seguridad */
 function exportJSON(){download("ovinoext-copia-"+today()+".json",JSON.stringify(DB,null,2),"application/json")}
 async function importJSON(){const f=document.getElementById("importFile").files[0];
@@ -310,9 +381,9 @@ function renderAll(){
  document.getElementById("summary").innerHTML=
   `<div class="stats"><div><b>${alive}</b>animales vivos</div><div><b>${bajas}</b>bajas</div><div><b>${partos}</b>partos</div></div>
    <p class="small">Empieza dando de alta animales o importando el CSV del lector en la pestaña Rebaño.</p>`;
- renderAnimals();renderBajas();renderPartos();renderWeights()}
+ renderAnimals();renderBajas();renderPartos();renderWeights();renderTratamientos();renderStats()}
 document.getElementById("farmSel").addEventListener("change",e=>{DB.activeFarm=+e.target.value;save();renderAll()});
-document.getElementById("bDate").value=today();document.getElementById("pDate").value=today();
+document.getElementById("bDate").value=today();document.getElementById("pDate").value=today();document.getElementById("tDate").value=today();
 const now=new Date();document.getElementById("qYear").value=now.getFullYear();
 document.getElementById("qQ").value=Math.floor(now.getMonth()/3)+1;
 showTab("inicio");
