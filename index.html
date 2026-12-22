@@ -93,6 +93,12 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
   <button class="big" onclick="exportBajasCSV()">Exportar CSV</button>
   <button class="big sec" onclick="printBajas()">Imprimir / guardar PDF</button>
  </div>
+ <div class="card"><h2>Importar bajas desde PDF</h2>
+  <p class="small">Sube el PDF trimestral tal cual lo generas (explotación y número de crotal). Leo las filas y registro las bajas en el año y trimestre elegidos arriba, cada una en su explotación. Las repetidas no se duplican.</p>
+  <input type="file" id="pdfFile" accept=".pdf,application/pdf">
+  <button class="big" onclick="importBajasPDF()">Importar PDF de bajas</button>
+  <div id="pdfResult"></div>
+ </div>
 </section>
 
 <section id="tab-partos">
@@ -308,6 +314,61 @@ async function importCSV(){let text=document.getElementById("csvText").value;
  document.getElementById("csvResult").innerHTML=
   `<p><b>${crotales.length} crotales detectados:</b> ${nuevos} nuevos dados de alta en ${esc(farm().name)}, ${dup} ya estaban.</p>`;
  msg("Importación terminada: "+nuevos+" nuevos, "+dup+" duplicados.",true)}
+
+
+/* importar PDF de bajas (formato Google Sheets) */
+async function inflateBytes(bytes){try{
+ const ds=new DecompressionStream("deflate");
+ const buf=await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
+ return new Uint8Array(buf)}catch(e){return null}}
+function latin1(bytes){let s="";for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return s}
+async function pdfRows(file){
+ const data=new Uint8Array(await file.arrayBuffer());
+ const text=latin1(data);const streams=[];let idx=0;
+ while(true){const a=text.indexOf("stream",idx);if(a<0)break;
+  let start=a+6;if(text[start]==="\r")start++;if(text[start]==="\n")start++;
+  const b=text.indexOf("endstream",start);if(b<0)break;
+  let end=b;while(end>start&&(data[end-1]===10||data[end-1]===13))end--;
+  const raw=data.subarray(start,end);
+  const inf=await inflateBytes(raw);streams.push(inf||raw);idx=b+9}
+ const cmap={};
+ for(const st of streams){const t=latin1(st);if(!t.includes("beginbf"))continue;
+  for(const line of t.split("\n")){const L=line.trim();
+   let m=L.match(/^<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*<([0-9a-f]+)>/i);
+   if(m){const A=parseInt(m[1],16),B=parseInt(m[2],16),C=parseInt(m[3],16);
+    for(let i=A;i<=B;i++)cmap[i]=String.fromCharCode(C+i-A);continue}
+   m=L.match(/^<([0-9a-f]+)>\s*<([0-9a-f]+)>$/i);
+   if(m)cmap[parseInt(m[1],16)]=String.fromCharCode(parseInt(m[2],16))}}
+ const cells=[];
+ for(const st of streams){const t=latin1(st);if(!t.includes("BT"))continue;
+  const re=/1\.0\s+0\s+0\s+-1\.0\s+([\d.]+)\s+([\d.]+)\s+Tm([\s\S]*?)ET/g;let m;
+  while((m=re.exec(t))){const x=+m[1],y=Math.round(+m[2]),body=m[3];let out="";
+   const sre=/\((?:\\.|[^\\()])*\)/g;let sm;
+   while((sm=sre.exec(body))){const raw=sm[0].slice(1,-1).replace(/\\\(/g,"(").replace(/\\\)/g,")").replace(/\\\\/g,"\\");
+    for(let i=0;i+1<raw.length;i+=2){const code=(raw.charCodeAt(i)<<8)+raw.charCodeAt(i+1);
+     out+=cmap[code]||"?"}}
+   if(out.trim())cells.push({x,y,s:out})}}
+ const rows={};cells.forEach(c=>{(rows[c.y]=rows[c.y]||[]).push(c)});
+ return Object.keys(rows).sort((a,b)=>a-b).map(y=>rows[y].sort((a,b)=>a.x-b.x).map(c=>c.s).join(" "))}
+function normName(s){return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim()}
+async function importBajasPDF(){const f=document.getElementById("pdfFile").files[0];
+ if(!f)return msg("Elige primero el PDF de bajas.",false);
+ const year=+document.getElementById("qYear").value,q=+document.getElementById("qQ").value;
+ const date=year+"-"+["03-31","06-30","09-30","12-31"][q-1];
+ let rows;try{rows=await pdfRows(f)}catch(e){rows=[]}
+ let nuevas=0,dup=0,sinFarm=0;
+ for(const row of rows){
+  const m=row.match(/(.+?)\s+((?:ES|AG)\s?\d{6,})(.*)$/i);if(!m)continue;
+  const farmName=m[1].trim();const crotal=m[2].replace(/\s+/g,"").replace(/^(ES|AG)(\d+)$/i,"$1 $2").toUpperCase();
+  let farmObj=DB.farms.find(x=>normName(x.name)===normName(farmName));
+  if(!farmObj){farmObj={id:DB.nextId++,name:farmName};DB.farms.push(farmObj);sinFarm++}
+  if(DB.bajas.some(b=>b.farmId===farmObj.id&&b.crotal===crotal&&b.date===date)){dup++;continue}
+  DB.bajas.push({id:DB.nextId++,farmId:farmObj.id,crotal,date,reason:"Importada de PDF",goat:/cabra/i.test(m[3]||"")});
+  nuevas++}
+ save();renderAll();
+ document.getElementById("pdfResult").innerHTML=
+  `<p><b>${nuevas} bajas importadas</b> al ${q}.º trimestre de ${year}; ${dup} ya estaban y no se han duplicado.</p>`;
+ msg(nuevas?"PDF importado: "+nuevas+" bajas nuevas.":"No he encontrado bajas nuevas en ese PDF.",!!nuevas)}
 
 /* ficha, eventos, sanidad y estadísticas */
 function verFicha(id){const a=DB.animals.find(x=>x.id===id);if(!a)return;
