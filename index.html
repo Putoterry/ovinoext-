@@ -5,33 +5,34 @@
 <title>OvinoExt</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f7f0;color:#14261a;font-size:18px}
-header{background:#14532d;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
-header h1{margin:0;font-size:26px}header p{margin:2px 0 0;font-size:14px;opacity:.9}
-nav{display:flex;gap:6px;overflow-x:auto;background:#1b6b3a;padding:8px;position:sticky;top:74px;z-index:5}
-nav button{flex:1 0 auto;background:#fff;color:#14532d;border:0;border-radius:12px;padding:14px 10px;font-size:17px;font-weight:700}
-nav button.act{background:#fbbf24;color:#14261a}
-main{padding:14px;max-width:760px;margin:auto}
-section{display:none}section.act{display:block}
-.card{background:#fff;border-radius:16px;padding:16px;margin:0 0 14px;box-shadow:0 1px 5px #0002}
-h2{margin:0 0 12px;font-size:22px}label{display:block;font-weight:700;margin:12px 0 5px}
-input,select,textarea{width:100%;padding:15px;font-size:19px;border:2px solid #9db8a4;border-radius:12px;background:#fff}
-button.big{width:100%;padding:17px;font-size:20px;font-weight:800;border:0;border-radius:14px;background:#15803d;color:#fff;margin-top:14px}
-button.sec{background:#e7f0e8;color:#14532d}button.warn{background:#b91c1c}
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(180deg,#e8f5e9,#f7faf3 220px);color:#14261a;font-size:18px;padding-bottom:92px}
+header{background:linear-gradient(135deg,#14532d,#1b7a43 60%,#2e9e5b);color:#fff;padding:20px 18px 16px;position:sticky;top:0;z-index:5;border-radius:0 0 24px 24px;box-shadow:0 6px 18px #14532d44}
+header h1{margin:0;font-size:30px;letter-spacing:.3px}header p{margin:3px 0 0;font-size:14px;opacity:.92}
+nav{display:flex;gap:6px;overflow-x:auto;background:#ffffffee;backdrop-filter:blur(8px);padding:10px;position:fixed;left:10px;right:10px;bottom:10px;z-index:6;border-radius:22px;box-shadow:0 8px 24px #0003}
+nav button{flex:1 0 auto;background:#eef6ee;color:#14532d;border:0;border-radius:16px;padding:13px 12px;font-size:16px;font-weight:800}
+nav button.act{background:linear-gradient(135deg,#15803d,#22a355);color:#fff;box-shadow:0 4px 12px #15803d66}
+main{padding:16px 14px;max-width:760px;margin:auto}
+section{display:none}section.act{display:block;animation:fade .25s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+.card{background:#fff;border-radius:22px;padding:18px;margin:0 0 16px;box-shadow:0 4px 16px #14532d14;border:1px solid #e2efe2}
+h2{margin:0 0 12px;font-size:22px;color:#14532d}label{display:block;font-weight:700;margin:12px 0 5px}
+input,select,textarea{width:100%;padding:15px;font-size:19px;border:2px solid #cfe3d2;border-radius:14px;background:#fbfefb}
+input:focus,select:focus,textarea:focus{outline:3px solid #bbf7d0;border-color:#22a355}
+button.big{width:100%;padding:17px;font-size:20px;font-weight:800;border:0;border-radius:16px;background:linear-gradient(135deg,#15803d,#22a355);color:#fff;margin-top:14px;box-shadow:0 5px 14px #15803d44}
+button.big:active{transform:scale(.99)}
+button.sec{background:#e7f0e8;color:#14532d;box-shadow:none}button.warn{background:linear-gradient(135deg,#b91c1c,#dc2626);box-shadow:0 5px 14px #b91c1c44}
 .row{display:flex;gap:10px}.row>*{flex:1}
-.item{border-top:1px solid #dde7dd;padding:13px 0}.item b{font-size:19px}
-.small{font-size:15px;color:#4b5d50}.pill{display:inline-block;background:#dcfce7;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700}
-.pill.red{background:#fee2e2}.msg{padding:13px;border-radius:12px;margin:12px 0;font-weight:700;display:none}
+.item{border-top:1px solid #e6f0e6;padding:13px 0}.item b{font-size:19px}
+.small{font-size:15px;color:#4b5d50}.pill{display:inline-block;background:#dcfce7;color:#14532d;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700}
+.pill.red{background:#fee2e2;color:#991b1b}.msg{padding:13px;border-radius:14px;margin:12px 0;font-weight:700;display:none}
 .msg.ok{display:block;background:#dcfce7}.msg.err{display:block;background:#fee2e2}
-.bigstat{font-size:46px;font-weight:900;text-align:center}.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
-.stats div{background:#eef6ee;border-radius:12px;padding:10px}.stats b{font-size:24px;display:block}
-.seg{display:flex;gap:8px}.seg button{flex:1;padding:16px;font-size:19px;font-weight:800;border-radius:12px;border:2px solid #15803d;background:#fff;color:#14532d}
+.bigstat{font-size:52px;font-weight:900;text-align:center;color:#14532d}.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+.stats div{background:linear-gradient(160deg,#eef9ef,#dcf2df);border-radius:16px;padding:12px 6px}.stats b{font-size:26px;display:block;color:#14532d}
+.seg{display:flex;gap:8px}.seg button{flex:1;padding:16px;font-size:19px;font-weight:800;border-radius:14px;border:2px solid #15803d;background:#fff;color:#14532d}
 .seg button.act{background:#15803d;color:#fff}
 table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9px;text-align:left}
 #printArea{display:none}
-@media print{body>*{display:none!important}#printArea{display:block!important}}
-</style></head><body>
+@media print{body>*{display:none!important}#printArea{display:block!important}}</style></head><body>
 <header><h1>🐑 OvinoExt</h1><p id="hdrFarm">Sin cobertura también funciona · datos solo en este móvil</p></header>
 <nav id="nav"></nav>
 <main>
@@ -175,7 +176,7 @@ function download(name,text,type){const a=document.createElement("a");
  setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 
 /* navegación */
-const TABS=[["inicio","Inicio"],["rebano","Rebaño"],["bajas","Bajas"],["partos","Partos"],["pesos","Pesos"],["sanidad","Sanidad"],["datos","Datos"]];
+const TABS=[["inicio","🏠 Inicio"],["rebano","🐑 Rebaño"],["bajas","📋 Bajas"],["partos","🍼 Partos"],["pesos","⚖️ Pesos"],["sanidad","💉 Sanidad"],["datos","📊 Datos"]];
 document.getElementById("nav").innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" onclick="showTab('${t[0]}')">${t[1]}</button>`).join("");
 function showTab(id){document.querySelectorAll("section").forEach(s=>s.classList.toggle("act",s.id==="tab-"+id));
  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("act",b.dataset.tab===id));renderAll()}
