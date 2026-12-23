@@ -5,20 +5,20 @@
 <title>OvinoExt</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(180deg,#e8f5e9,#f7faf3 220px);color:#14261a;font-size:18px;padding-bottom:92px}
-header{background:linear-gradient(135deg,#14532d,#1b7a43 60%,#2e9e5b);color:#fff;padding:20px 18px 16px;position:sticky;top:0;z-index:5;border-radius:0 0 24px 24px;box-shadow:0 6px 18px #14532d44}
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(180deg,#0d3b22,#14532d 180px,#f4f8ef 340px);color:#14261a;font-size:18px;padding-bottom:92px}
+header{background:transparent;color:#fff;padding:22px 18px 8px;position:relative;z-index:5}header h1{color:#fbbf24;text-shadow:0 2px 10px #0006}
 header h1{margin:0;font-size:30px;letter-spacing:.3px}header p{margin:3px 0 0;font-size:14px;opacity:.92}
 nav{display:flex;gap:6px;overflow-x:auto;background:#ffffffee;backdrop-filter:blur(8px);padding:10px;position:fixed;left:10px;right:10px;bottom:10px;z-index:6;border-radius:22px;box-shadow:0 8px 24px #0003}
 nav button{flex:1 0 auto;background:#eef6ee;color:#14532d;border:0;border-radius:16px;padding:13px 12px;font-size:16px;font-weight:800}
-nav button.act{background:linear-gradient(135deg,#15803d,#22a355);color:#fff;box-shadow:0 4px 12px #15803d66}
+nav button.act{background:linear-gradient(135deg,#14532d,#1b7a43);color:#fbbf24;box-shadow:0 4px 12px #14532d66}
 main{padding:16px 14px;max-width:760px;margin:auto}
 section{display:none}section.act{display:block;animation:fade .25s}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
-.card{background:#fff;border-radius:22px;padding:18px;margin:0 0 16px;box-shadow:0 4px 16px #14532d14;border:1px solid #e2efe2}
+.card{background:#fff;border-radius:24px;padding:18px;margin:0 0 16px;box-shadow:0 8px 24px #0d3b2222;border:1px solid #e8f0e4}
 h2{margin:0 0 12px;font-size:22px;color:#14532d}label{display:block;font-weight:700;margin:12px 0 5px}
 input,select,textarea{width:100%;padding:15px;font-size:19px;border:2px solid #cfe3d2;border-radius:14px;background:#fbfefb}
 input:focus,select:focus,textarea:focus{outline:3px solid #bbf7d0;border-color:#22a355}
-button.big{width:100%;padding:17px;font-size:20px;font-weight:800;border:0;border-radius:16px;background:linear-gradient(135deg,#15803d,#22a355);color:#fff;margin-top:14px;box-shadow:0 5px 14px #15803d44}
+button.big{width:100%;padding:17px;font-size:20px;font-weight:800;border:0;border-radius:16px;background:linear-gradient(135deg,#14532d,#1b7a43);color:#fff;margin-top:14px;box-shadow:0 5px 14px #14532d44}
 button.big:active{transform:scale(.99)}
 button.sec{background:#e7f0e8;color:#14532d;box-shadow:none}button.warn{background:linear-gradient(135deg,#b91c1c,#dc2626);box-shadow:0 5px 14px #b91c1c44}
 .row{display:flex;gap:10px}.row>*{flex:1}
@@ -136,6 +136,25 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
  </div>
  <div class="card"><h2>Sesiones guardadas</h2><div id="sessions"></div></div>
 </section>
+<section id="tab-ciclos">
+ <div class="card"><h2>♻️ Ciclos reproductivos</h2><div id="cycleSummary"></div></div>
+ <div class="card"><h2>Registrar cubrición</h2>
+  <label>Hembra (crotal) o lote</label><input id="cHembra" placeholder="ES 100012345678 o nombre del lote" list="aliveList">
+  <label>Semental (crotal o nombre)</label><input id="cMacho" placeholder="Ej. ES 100009999999">
+  <div class="row"><div><label>Entrada del macho</label><input id="cStart" type="date"></div>
+  <div><label>Salida del macho</label><input id="cEnd" type="date"></div></div>
+  <p class="small">Gestación ovina ≈ 147 días. Te calculo la ventana de partos y te aviso en esta pestaña cuando se acerque.</p>
+  <button class="big" onclick="addCubricion()">Guardar cubrición</button>
+ </div>
+ <div class="card"><h2>Próximos partos previstos</h2><div id="cycleList"></div></div>
+ <div class="card"><h2>Planificador de partos</h2>
+  <label>¿Cuándo quieres los partos?</label><input id="planDate" type="date">
+  <div id="planResult"></div>
+  <button class="big sec" onclick="planPartos()">Calcular cuándo meter el macho</button>
+ </div>
+ <div class="card"><h2>Sementales y ratio</h2><div id="sementales"></div></div>
+</section>
+
 <section id="tab-sanidad">
  <div class="card"><h2>Tratamiento / saneamiento</h2>
   <label>Crotal (vacío = todo el lote)</label><input id="tCrotal" placeholder="ES 100012345678" list="aliveList">
@@ -159,10 +178,10 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
 <script>
 "use strict";
 const KEY="ovinoext_v1";
-let DB=load();DB.eventos=DB.eventos||[];DB.tratamientos=DB.tratamientos||[];
+let DB=load();DB.eventos=DB.eventos||[];DB.tratamientos=DB.tratamientos||[];DB.cubriciones=DB.cubriciones||[];
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.farms)return d}catch(e){}
  return{farms:[{id:1,name:"Maria Mateo"},{id:2,name:"Pablo Molina"},{id:3,name:"AGROSANTANA"}],
- activeFarm:1,animals:[],bajas:[],partos:[],sessions:[],weights:[],eventos:[],tratamientos:[],wSex:"M",nextId:100};}
+ activeFarm:1,animals:[],bajas:[],partos:[],sessions:[],weights:[],eventos:[],tratamientos:[],cubriciones:[],wSex:"M",nextId:100};}
 function save(){localStorage.setItem(KEY,JSON.stringify(DB))}
 function farm(){return DB.farms.find(f=>f.id===DB.activeFarm)||DB.farms[0]}
 function msg(t,ok){const m=document.getElementById("msg");m.textContent=t;m.className="msg "+(ok?"ok":"err");window.scrollTo(0,0)}
@@ -176,7 +195,7 @@ function download(name,text,type){const a=document.createElement("a");
  setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 
 /* navegación */
-const TABS=[["inicio","🏠 Inicio"],["rebano","🐑 Rebaño"],["bajas","📋 Bajas"],["partos","🍼 Partos"],["pesos","⚖️ Pesos"],["sanidad","💉 Sanidad"],["datos","📊 Datos"]];
+const TABS=[["inicio","🏠 Inicio"],["rebano","🐑 Rebaño"],["bajas","📋 Bajas"],["partos","🍼 Partos"],["pesos","⚖️ Pesos"],["ciclos","♻️ Ciclos"],["sanidad","💉 Sanidad"],["datos","📊 Datos"]];
 document.getElementById("nav").innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" onclick="showTab('${t[0]}')">${t[1]}</button>`).join("");
 function showTab(id){document.querySelectorAll("section").forEach(s=>s.classList.toggle("act",s.id==="tab-"+id));
  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("act",b.dataset.tab===id));renderAll()}
@@ -422,6 +441,49 @@ function renderStats(){const alive=aliveAnimals();
   `<div class="item"><b>${esc(c)}</b><div class="small">${m.p} parto(s) · ${m.c} cordero(s) vivos</div></div>`).join("")
   :'<p class="small">Registra partos y aquí verás qué madres crían mejor.</p>'}
 
+
+/* ciclos reproductivos */
+function addDays(date,n){const d=new Date(date+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+function fmtDate(d){return new Date(d+"T12:00:00").toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric"})}
+function addCubricion(){const h=document.getElementById("cHembra").value.trim();
+ const start=document.getElementById("cStart").value||today();
+ if(!h)return msg("Escribe el crotal de la hembra o el lote.",false);
+ DB.cubriciones.push({id:DB.nextId++,farmId:DB.activeFarm,hembra:h.toUpperCase(),
+  macho:document.getElementById("cMacho").value.trim().toUpperCase(),start,
+  end:document.getElementById("cEnd").value||start});
+ const a=DB.animals.find(x=>x.farmId===DB.activeFarm&&x.crotal===h.toUpperCase()&&x.alive);
+ if(a)a.state="Preñada";
+ save();renderAll();
+ msg("Cubrición guardada. Partos previstos entre el "+fmtDate(addDays(start,147))+" y el "+fmtDate(addDays(document.getElementById("cEnd").value||start,147))+".",true)}
+function planPartos(){const d=document.getElementById("planDate").value;
+ if(!d)return msg("Elige la fecha de partos que buscas.",false);
+ document.getElementById("planResult").innerHTML=
+  `<p>Para partos sobre el <b>${fmtDate(d)}</b>, mete el macho hacia el <b>${fmtDate(addDays(d,-147))}</b> y déjalo unas 3-4 semanas para cubrir dos celos (ciclo de ~17 días).</p>
+   <p class="small">Truco de precio: apunta los partos para que los corderos lleguen a peso en las semanas de mejor precio de tu zona y evita que coincidan con la paridera de todo el mundo.</p>`}
+function renderCiclos(){const list=DB.cubriciones.filter(c=>c.farmId===DB.activeFarm)
+  .map(c=>({...c,desde:addDays(c.start,147),hasta:addDays(c.end||c.start,147)}))
+  .sort((a,b)=>a.desde.localeCompare(b.desde));
+ const hoy=today();
+ const proximos=list.filter(c=>c.hasta>=hoy);
+ const en30=proximos.filter(c=>c.desde<=addDays(hoy,30)).length;
+ const hembras=aliveAnimals().filter(a=>a.sex==="H");
+ const prenadas=hembras.filter(a=>a.state==="Preñada").length;
+ document.getElementById("cycleSummary").innerHTML=
+  `<div class="stats"><div><b>${hembras.length}</b>hembras</div><div><b>${prenadas}</b>preñadas</div><div><b>${en30}</b>partos en 30 días</div></div>`;
+ document.getElementById("cycleList").innerHTML=proximos.length?proximos.map(c=>{
+  const dias=Math.round((new Date(c.desde)-new Date(hoy))/86400000);
+  return `<div class="item"><b>${esc(c.hembra)}</b> ${dias<=30?'<span class="pill red">¡Se acerca!</span>':""}
+   <div class="small">Semental: ${esc(c.macho||"sin anotar")} · Cubrición ${fmtDate(c.start)}${c.end&&c.end!==c.start?" a "+fmtDate(c.end):""}<br>
+   🍼 Partos previstos: <b>${fmtDate(c.desde)} – ${fmtDate(c.hasta)}</b>${dias>0?" (en "+dias+" días)":" (ya en ventana)"}</div></div>`}).join("")
+  :'<p class="small">Sin cubriciones registradas. Registra la primera arriba y te calculo los partos.</p>';
+ const machos=aliveAnimals().filter(a=>a.sex==="M");
+ const sementales=machos.filter(a=>a.state==="Semental");
+ const ratio=sementales.length?Math.round(hembras.length/sementales.length):0;
+ document.getElementById("sementales").innerHTML=
+  `<p><b>${sementales.length}</b> semental(es) para <b>${hembras.length}</b> hembras${sementales.length?" — ratio 1:"+ratio+(ratio>50?' <span class="pill red">Muchas hembras por macho</span>':""):""}</p>`+
+  (sementales.length?sementales.map(a=>`<div class="item"><b>${esc(a.crotal)}</b><div class="small">${a.lote?"Lote: "+esc(a.lote)+" · ":""}${a.finca?"Finca: "+esc(a.finca):""}</div></div>`).join("")
+  :'<p class="small">Marca tus machos como «Semental» en su ficha y aparecerán aquí con el ratio hembras/macho. Lo habitual: 1 macho por cada 30-50 ovejas.</p>')}
+
 /* copia de seguridad */
 function exportJSON(){download("ovinoext-copia-"+today()+".json",JSON.stringify(DB,null,2),"application/json")}
 async function importJSON(){const f=document.getElementById("importFile").files[0];
@@ -443,9 +505,9 @@ function renderAll(){
  document.getElementById("summary").innerHTML=
   `<div class="stats"><div><b>${alive}</b>animales vivos</div><div><b>${bajas}</b>bajas</div><div><b>${partos}</b>partos</div></div>
    <p class="small">Empieza dando de alta animales o importando el CSV del lector en la pestaña Rebaño.</p>`;
- renderAnimals();renderBajas();renderPartos();renderWeights();renderTratamientos();renderStats()}
+ renderAnimals();renderBajas();renderPartos();renderWeights();renderTratamientos();renderStats();renderCiclos()}
 document.getElementById("farmSel").addEventListener("change",e=>{DB.activeFarm=+e.target.value;save();renderAll()});
-document.getElementById("bDate").value=today();document.getElementById("pDate").value=today();document.getElementById("tDate").value=today();
+document.getElementById("bDate").value=today();document.getElementById("pDate").value=today();document.getElementById("tDate").value=today();document.getElementById("cStart").value=today();document.getElementById("cEnd").value=today();
 const now=new Date();document.getElementById("qYear").value=now.getFullYear();
 document.getElementById("qQ").value=Math.floor(now.getMonth()/3)+1;
 showTab("inicio");
