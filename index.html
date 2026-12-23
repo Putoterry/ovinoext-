@@ -173,6 +173,18 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
 
 <section id="tab-economia">
  <div class="card"><h2>💶 Economía de la explotación</h2><div id="ecoSummary"></div></div>
+ <div class="card"><h2>📈 Precios de la lonja</h2>
+  <p class="small">La Lonja de Extremadura publica la mesa de ovino cada semana. Consulta el precio y apúntalo aquí para llevar tu historial y usarlo en la calculadora.</p>
+  <button class="big sec" onclick="window.open('https://www.lonjaextremadura.es','_blank')">Ver Lonja de Extremadura</button>
+  <div class="row"><div><label>Fecha</label><input id="pDate" type="date"></div>
+  <div><label>Categoría</label><select id="pCat">
+   <option>Corderos 12 kg</option><option selected>Corderos 15 kg</option><option>Corderos 19 kg</option>
+   <option>Corderos 23 kg</option><option>Corderos 25 kg</option><option>Ovejas de vida</option>
+   <option>Ovejas de desecho</option></select></div></div>
+  <label>Precio (€/kg vivo)</label><input id="pPrice" type="number" step="0.01" inputmode="decimal" placeholder="Ej. 8,00">
+  <button class="big" onclick="addPrecio()">Apuntar precio</button>
+  <div id="priceList"></div>
+ </div>
  <div class="card"><h2>Apuntar ingreso o gasto</h2>
   <div class="row"><div><label>Tipo</label><select id="mType"><option>Ingreso</option><option>Gasto</option></select></div>
   <div><label>Fecha</label><input id="mDate" type="date"></div></div>
@@ -201,10 +213,10 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
 <script>
 "use strict";
 const KEY="ovinoext_v1";
-let DB=load();DB.eventos=DB.eventos||[];DB.tratamientos=DB.tratamientos||[];DB.cubriciones=DB.cubriciones||[];DB.movimientos=DB.movimientos||[];
+let DB=load();DB.eventos=DB.eventos||[];DB.tratamientos=DB.tratamientos||[];DB.cubriciones=DB.cubriciones||[];DB.movimientos=DB.movimientos||[];DB.precios=DB.precios||[];
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.farms)return d}catch(e){}
  return{farms:[{id:1,name:"Maria Mateo"},{id:2,name:"Pablo Molina"},{id:3,name:"AGROSANTANA"}],
- activeFarm:1,animals:[],bajas:[],partos:[],sessions:[],weights:[],eventos:[],tratamientos:[],cubriciones:[],movimientos:[],wSex:"M",nextId:100};}
+ activeFarm:1,animals:[],bajas:[],partos:[],sessions:[],weights:[],eventos:[],tratamientos:[],cubriciones:[],movimientos:[],precios:[],wSex:"M",nextId:100};}
 function save(){DB._updatedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(DB));if(typeof schedulePush==="function")schedulePush()}
 function farm(){return DB.farms.find(f=>f.id===DB.activeFarm)||DB.farms[0]}
 function msg(t,ok){const m=document.getElementById("msg");m.textContent=t;m.className="msg "+(ok?"ok":"err");window.scrollTo(0,0)}
@@ -612,7 +624,7 @@ async function pullCloud(){if(!SESSION)return;
    const localTime=DB._updatedAt||0;
    if(cloudTime>localTime){DB=rows[0].data;
     DB.eventos=DB.eventos||[];DB.tratamientos=DB.tratamientos||[];
-    DB.cubriciones=DB.cubriciones||[];DB.movimientos=DB.movimientos||[];
+    DB.cubriciones=DB.cubriciones||[];DB.movimientos=DB.movimientos||[];DB.precios=DB.precios||[];
     localStorage.setItem(KEY,JSON.stringify(DB));return}}
   await pushCloud()}catch(e){}}
 async function loadRoles(){MYROLES=[];if(!SESSION)return;
@@ -655,6 +667,29 @@ function renderAuth(){const box=document.getElementById("authBox");if(!box)retur
    ${MYROLES.length?MYROLES.map(r=>`<div class="item"><b>${esc(r.email)}</b>
      <div class="small">${esc(r.role)} · ${r.farm==="*"?"Todas las explotaciones":esc(r.farm)}</div></div>`).join(""):""}`}
 
+
+/* precios de lonja */
+function addPrecio(){const price=parseFloat(String(document.getElementById("pPrice").value).replace(",","."));
+ if(!(price>0))return msg("Escribe el precio por kilo.",false);
+ DB.precios.push({id:DB.nextId++,date:document.getElementById("pDate").value||today(),
+  cat:document.getElementById("pCat").value,price});
+ save();document.getElementById("pPrice").value="";renderAll();
+ msg("Precio apuntado. Ya puedes usarlo en la calculadora de venta.",true)}
+function renderPrecios(){const el=document.getElementById("priceList");if(!el)return;
+ const list=[...DB.precios].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12);
+ el.innerHTML=list.length?list.map((p,i)=>{
+  const prev=DB.precios.filter(x=>x.cat===p.cat&&x.date<p.date)
+   .sort((a,b)=>b.date.localeCompare(a.date))[0];
+  const diff=prev?p.price-prev.price:null;
+  const flecha=diff===null?"":diff>0?' <span style="color:#16a34a">▲ +'+fmt(diff)+'</span>'
+   :diff<0?' <span style="color:#dc2626">▼ '+fmt(diff)+'</span>':' <span class="small">= sin cambio</span>';
+  return `<div class="item"><b>${fmt(p.price)} €/kg</b>${flecha}
+   <div class="small">${esc(p.cat)} · ${fmtDate(p.date)}</div></div>`}).join("")
+  :'<p class="small">Sin precios apuntados todavía.</p>';
+ const ultimo=[...DB.precios].sort((a,b)=>b.date.localeCompare(a.date))[0];
+ const vPrice=document.getElementById("vPrice");
+ if(ultimo&&vPrice&&!vPrice.value)vPrice.value=ultimo.price}
+
 /* copia de seguridad */
 function exportJSON(){download("ovinoext-copia-"+today()+".json",JSON.stringify(DB,null,2),"application/json")}
 async function importJSON(){const f=document.getElementById("importFile").files[0];
@@ -676,9 +711,9 @@ function renderAll(){
  document.getElementById("summary").innerHTML=
   `<div class="stats"><div><b>${alive}</b>animales vivos</div><div><b>${bajas}</b>bajas</div><div><b>${partos}</b>partos</div></div>
    <p class="small">Empieza dando de alta animales o importando el CSV del lector en la pestaña Rebaño.</p>`;
- renderAnimals();renderBajas();renderPartos();renderWeights();renderTratamientos();renderStats();renderCiclos();renderZonas();renderAvisos();renderEconomia();renderAuth()}
+ renderAnimals();renderBajas();renderPartos();renderWeights();renderTratamientos();renderStats();renderCiclos();renderZonas();renderAvisos();renderEconomia();renderPrecios();renderAuth()}
 document.getElementById("farmSel").addEventListener("change",e=>{DB.activeFarm=+e.target.value;save();renderAll()});
-document.getElementById("bDate").value=today();document.getElementById("pDate").value=today();document.getElementById("tDate").value=today();document.getElementById("cStart").value=today();document.getElementById("cEnd").value=today();document.getElementById("mDate").value=today();
+document.getElementById("bDate").value=today();document.getElementById("pDate").value=today();document.getElementById("tDate").value=today();document.getElementById("cStart").value=today();document.getElementById("cEnd").value=today();document.getElementById("mDate").value=today();document.getElementById("pDate").value=today();
 const now=new Date();document.getElementById("qYear").value=now.getFullYear();
 document.getElementById("qQ").value=Math.floor(now.getMonth()/3)+1;
 showTab("inicio");if(SESSION){pullCloud().then(()=>loadRoles()).then(()=>renderAll())}
