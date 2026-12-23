@@ -154,6 +154,7 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
   <div id="planResult"></div>
   <button class="big sec" onclick="planPartos()">Calcular cuándo meter el macho</button>
  </div>
+ <div class="card"><h2>🟢🔴 Zonas de precio del cordero</h2><div id="zonas"></div><p class="small">Orientativo para España: la demanda tira en Navidad y Semana Santa y afloja en verano. Ajusta con los precios reales de tu lonja.</p></div>
  <div class="card"><h2>Sementales y ratio</h2><div id="sementales"></div></div>
 </section>
 
@@ -479,9 +480,12 @@ function addCubricion(){const h=document.getElementById("cHembra").value.trim();
  msg("Cubrición guardada. Partos previstos entre el "+fmtDate(addDays(start,147))+" y el "+fmtDate(addDays(document.getElementById("cEnd").value||start,147))+".",true)}
 function planPartos(){const d=document.getElementById("planDate").value;
  if(!d)return msg("Elige la fecha de partos que buscas.",false);
+ const venta=addDays(d,75),z=zonaDe(venta);
+ const icono=z[1]==="verde"?"🟢":z[1]==="roja"?"🔴":"🟡";
  document.getElementById("planResult").innerHTML=
   `<p>Para partos sobre el <b>${fmtDate(d)}</b>, mete el macho hacia el <b>${fmtDate(addDays(d,-147))}</b> y déjalo unas 3-4 semanas para cubrir dos celos (ciclo de ~17 días).</p>
-   <p class="small">Truco de precio: apunta los partos para que los corderos lleguen a peso en las semanas de mejor precio de tu zona y evita que coincidan con la paridera de todo el mundo.</p>`}
+   <p>${icono} Esos corderos llegarían a peso hacia el <b>${fmtDate(venta)}</b>: <b>zona ${z[1]}</b> (${z[0]}). ${z[2]}.</p>
+   <p class="small">Truco de precio: apunta los partos para vender en zona verde —Navidad y Semana Santa— y evita que coincidan con la paridera de todo el mundo.</p>`}
 function renderCiclos(){const list=DB.cubriciones.filter(c=>c.farmId===DB.activeFarm)
   .map(c=>({...c,desde:addDays(c.start,147),hasta:addDays(c.end||c.start,147)}))
   .sort((a,b)=>a.desde.localeCompare(b.desde));
@@ -506,6 +510,25 @@ function renderCiclos(){const list=DB.cubriciones.filter(c=>c.farmId===DB.active
   (sementales.length?sementales.map(a=>`<div class="item"><b>${esc(a.crotal)}</b><div class="small">${a.lote?"Lote: "+esc(a.lote)+" · ":""}${a.finca?"Finca: "+esc(a.finca):""}</div></div>`).join("")
   :'<p class="small">Marca tus machos como «Semental» en su ficha y aparecerán aquí con el ratio hembras/macho. Lo habitual: 1 macho por cada 30-50 ovejas.</p>')}
 
+
+
+/* zonas verdes y rojas de paridera */
+const ZONAS=[["Enero","verde","Reyes y cuesta de enero: aún tira"],["Febrero","amarilla","Normal"],
+["Marzo","verde","Semana Santa cerca: sube"],["Abril","verde","Semana Santa: de los mejores"],
+["Mayo","amarilla","Normal, baja tras Semana Santa"],["Junio","roja","Empieza el bajón de verano"],
+["Julio","roja","Verano: precios flojos"],["Agosto","roja","El peor mes, poca demanda"],
+["Septiembre","amarilla","Se recupera poco a poco"],["Octubre","amarilla","Normal"],
+["Noviembre","verde","Se prepara Navidad: sube"],["Diciembre","verde","Navidad: el mejor precio"]];
+function zonaDe(fechaVenta){const m=new Date(fechaVenta+"T12:00:00").getMonth();return ZONAS[m]}
+function renderZonas(){const el=document.getElementById("zonas");if(!el)return;
+ const color={verde:"#16a34a",amarilla:"#eab308",roja:"#dc2626"};
+ const icono={verde:"🟢",amarilla:"🟡",roja:"🔴"};
+ el.innerHTML=ZONAS.map((z,i)=>{
+  // venta en ese mes -> partos ~2,5 meses antes -> cubrición ~5 meses antes de la venta
+  const parto=(i-2+12)%12, cubricion=(i-5+12)%12;
+  return `<div class="item"><b>${icono[z[1]]} Venta en ${z[0]}</b>
+   <span class="pill" style="background:${color[z[1]]}22;color:${color[z[1]]}">${z[1]==="verde"?"Zona verde":z[1]==="roja"?"Zona roja":"Zona neutra"}</span>
+   <div class="small">${z[2]}. Para vender ahí: partos en <b>${ZONAS[parto][0]}</b>, meter el macho en <b>${ZONAS[cubricion][0]}</b>.</div></div>`}).join("")}
 
 /* avisos y economía */
 function renderAvisos(){const hoy=today();const av=[];
@@ -653,7 +676,7 @@ function renderAll(){
  document.getElementById("summary").innerHTML=
   `<div class="stats"><div><b>${alive}</b>animales vivos</div><div><b>${bajas}</b>bajas</div><div><b>${partos}</b>partos</div></div>
    <p class="small">Empieza dando de alta animales o importando el CSV del lector en la pestaña Rebaño.</p>`;
- renderAnimals();renderBajas();renderPartos();renderWeights();renderTratamientos();renderStats();renderCiclos();renderAvisos();renderEconomia();renderAuth()}
+ renderAnimals();renderBajas();renderPartos();renderWeights();renderTratamientos();renderStats();renderCiclos();renderZonas();renderAvisos();renderEconomia();renderAuth()}
 document.getElementById("farmSel").addEventListener("change",e=>{DB.activeFarm=+e.target.value;save();renderAll()});
 document.getElementById("bDate").value=today();document.getElementById("pDate").value=today();document.getElementById("tDate").value=today();document.getElementById("cStart").value=today();document.getElementById("cEnd").value=today();document.getElementById("mDate").value=today();
 const now=new Date();document.getElementById("qYear").value=now.getFullYear();
