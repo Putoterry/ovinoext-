@@ -47,6 +47,7 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
   <button class="big sec" onclick="renameFarm()">Guardar nombre</button>
  </div>
  <div class="card"><h2>Resumen</h2><div id="summary"></div></div>
+ <div class="card"><h2>🔔 Avisos</h2><div id="avisos"></div></div>
  <div class="card"><h2>Copia de seguridad</h2>
   <p class="small">Los datos viven solo en este móvil. Exporta una copia de vez en cuando y guárdala donde quieras.</p>
   <button class="big" onclick="exportJSON()">Exportar copia (JSON)</button>
@@ -168,6 +169,26 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
   <button class="big sec" onclick="printTratamientos()">Imprimir / guardar PDF</button></div>
 </section>
 
+<section id="tab-economia">
+ <div class="card"><h2>💶 Economía de la explotación</h2><div id="ecoSummary"></div></div>
+ <div class="card"><h2>Apuntar ingreso o gasto</h2>
+  <div class="row"><div><label>Tipo</label><select id="mType"><option>Ingreso</option><option>Gasto</option></select></div>
+  <div><label>Fecha</label><input id="mDate" type="date"></div></div>
+  <label>Concepto</label><input id="mConcept" placeholder="Ej. Venta 40 corderos / Pienso / Veterinario">
+  <label>Importe (€)</label><input id="mAmount" type="number" step="0.01" inputmode="decimal" placeholder="0,00">
+  <button class="big" onclick="addMovimiento()">Guardar</button>
+ </div>
+ <div class="card"><h2>Calculadora de venta de corderos</h2>
+  <div class="row"><div><label>N.º corderos</label><input id="vNum" type="number" value="40"></div>
+  <div><label>Peso medio (kg)</label><input id="vKg" type="number" step="0.1" value="15"></div></div>
+  <label>Precio (€/kg)</label><input id="vPrice" type="number" step="0.01" placeholder="Ej. 6,50">
+  <div id="vResult"></div>
+  <button class="big sec" onclick="calcVenta()">Calcular</button>
+ </div>
+ <div class="card"><h2>Movimientos</h2><div id="movList"></div>
+  <button class="big sec" onclick="exportMovCSV()">Exportar CSV</button></div>
+</section>
+
 <section id="tab-datos">
  <div class="card"><h2>Estadísticas de la explotación</h2><div id="stats"></div></div>
  <div class="card"><h2>Madres que mejor crían</h2><div id="bestMothers"></div></div>
@@ -178,10 +199,10 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:9p
 <script>
 "use strict";
 const KEY="ovinoext_v1";
-let DB=load();DB.eventos=DB.eventos||[];DB.tratamientos=DB.tratamientos||[];DB.cubriciones=DB.cubriciones||[];
+let DB=load();DB.eventos=DB.eventos||[];DB.tratamientos=DB.tratamientos||[];DB.cubriciones=DB.cubriciones||[];DB.movimientos=DB.movimientos||[];
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.farms)return d}catch(e){}
  return{farms:[{id:1,name:"Maria Mateo"},{id:2,name:"Pablo Molina"},{id:3,name:"AGROSANTANA"}],
- activeFarm:1,animals:[],bajas:[],partos:[],sessions:[],weights:[],eventos:[],tratamientos:[],cubriciones:[],wSex:"M",nextId:100};}
+ activeFarm:1,animals:[],bajas:[],partos:[],sessions:[],weights:[],eventos:[],tratamientos:[],cubriciones:[],movimientos:[],wSex:"M",nextId:100};}
 function save(){localStorage.setItem(KEY,JSON.stringify(DB))}
 function farm(){return DB.farms.find(f=>f.id===DB.activeFarm)||DB.farms[0]}
 function msg(t,ok){const m=document.getElementById("msg");m.textContent=t;m.className="msg "+(ok?"ok":"err");window.scrollTo(0,0)}
@@ -195,7 +216,7 @@ function download(name,text,type){const a=document.createElement("a");
  setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 
 /* navegación */
-const TABS=[["inicio","🏠 Inicio"],["rebano","🐑 Rebaño"],["bajas","📋 Bajas"],["partos","🍼 Partos"],["pesos","⚖️ Pesos"],["ciclos","♻️ Ciclos"],["sanidad","💉 Sanidad"],["datos","📊 Datos"]];
+const TABS=[["inicio","🏠 Inicio"],["rebano","🐑 Rebaño"],["bajas","📋 Bajas"],["partos","🍼 Partos"],["pesos","⚖️ Pesos"],["ciclos","♻️ Ciclos"],["sanidad","💉 Sanidad"],["datos","📊 Datos"],["economia","💶 Economía"]];
 document.getElementById("nav").innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" onclick="showTab('${t[0]}')">${t[1]}</button>`).join("");
 function showTab(id){document.querySelectorAll("section").forEach(s=>s.classList.toggle("act",s.id==="tab-"+id));
  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("act",b.dataset.tab===id));renderAll()}
@@ -484,6 +505,48 @@ function renderCiclos(){const list=DB.cubriciones.filter(c=>c.farmId===DB.active
   (sementales.length?sementales.map(a=>`<div class="item"><b>${esc(a.crotal)}</b><div class="small">${a.lote?"Lote: "+esc(a.lote)+" · ":""}${a.finca?"Finca: "+esc(a.finca):""}</div></div>`).join("")
   :'<p class="small">Marca tus machos como «Semental» en su ficha y aparecerán aquí con el ratio hembras/macho. Lo habitual: 1 macho por cada 30-50 ovejas.</p>')}
 
+
+/* avisos y economía */
+function renderAvisos(){const hoy=today();const av=[];
+ DB.cubriciones.filter(c=>c.farmId===DB.activeFarm).forEach(c=>{
+  const desde=addDays(c.start,147),hasta=addDays(c.end||c.start,147);
+  if(hasta>=hoy&&desde<=addDays(hoy,30))av.push("🍼 Partos de "+c.hembra+" entre el "+fmtDate(desde)+" y el "+fmtDate(hasta)+".")});
+ DB.partos.filter(p=>p.farmId===DB.activeFarm).forEach(p=>{
+  const destete=addDays(p.date,60);
+  if(destete>=hoy&&destete<=addDays(hoy,15))av.push("🐑 Destete próximo: corderos de "+p.mother+" (nacidos el "+fmtDate(p.date)+"), hacia el "+fmtDate(destete)+".")});
+ DB.tratamientos.filter(t=>t.farmId===DB.activeFarm&&t.wait&&t.wait>=hoy).forEach(t=>
+  av.push("💉 Plazo de espera hasta el "+fmtDate(t.wait)+" ("+(t.crotal||"lote")+": "+t.detail+"). No vender antes."));
+ const bajasQ=DB.bajas.filter(b=>b.farmId===DB.activeFarm&&quarterOf(b.date).year===new Date().getFullYear()&&quarterOf(b.date).q===Math.floor(new Date().getMonth()/3)+1).length;
+ av.push("📋 Bajas de este trimestre en "+farm().name+": "+bajasQ+". Recuerda cerrar el listado al acabar el trimestre.");
+ document.getElementById("avisos").innerHTML=av.map(a=>`<div class="item">${esc(a)}</div>`).join("")}
+function addMovimiento(){const amt=parseFloat(String(document.getElementById("mAmount").value).replace(",","."));
+ const concept=document.getElementById("mConcept").value.trim();
+ if(!(amt>0)||!concept)return msg("Escribe concepto e importe.",false);
+ DB.movimientos.push({id:DB.nextId++,farmId:DB.activeFarm,type:document.getElementById("mType").value,
+  date:document.getElementById("mDate").value||today(),concept,amount:amt});
+ save();document.getElementById("mConcept").value="";document.getElementById("mAmount").value="";renderAll();
+ msg("Movimiento guardado.",true)}
+function calcVenta(){const n=+document.getElementById("vNum").value,kg=parseFloat(document.getElementById("vKg").value),
+ price=parseFloat(String(document.getElementById("vPrice").value).replace(",","."));
+ if(!(n>0&&kg>0&&price>0))return msg("Rellena corderos, peso medio y precio por kilo.",false);
+ const total=n*kg*price;
+ document.getElementById("vResult").innerHTML=
+  `<div class="bigstat">${fmt(total)} €</div><p style="text-align:center">${n} corderos × ${fmt(kg,1)} kg × ${fmt(price)} €/kg = <b>${fmt(total/n)} € por cordero</b></p>`}
+function renderEconomia(){const movs=DB.movimientos.filter(m=>m.farmId===DB.activeFarm)
+  .sort((a,b)=>b.date.localeCompare(a.date));
+ const ing=movs.filter(m=>m.type==="Ingreso").reduce((s,m)=>s+m.amount,0);
+ const gas=movs.filter(m=>m.type==="Gasto").reduce((s,m)=>s+m.amount,0);
+ document.getElementById("ecoSummary").innerHTML=
+  `<div class="stats"><div><b>${fmt(ing,0)} €</b>ingresos</div><div><b>${fmt(gas,0)} €</b>gastos</div><div><b>${fmt(ing-gas,0)} €</b>balance</div></div>`;
+ document.getElementById("movList").innerHTML=movs.length?movs.map(m=>
+  `<div class="item"><b>${m.type==="Ingreso"?"🟢":"🔴"} ${fmt(m.amount)} €</b> ${esc(m.concept)}
+   <div class="small">${fmtDate(m.date)} · ${esc(m.type)}</div></div>`).join("")
+  :'<p class="small">Sin movimientos todavía. Apunta la primera venta o el primer gasto.</p>'}
+function exportMovCSV(){const movs=DB.movimientos.filter(m=>m.farmId===DB.activeFarm);
+ const csv="fecha;tipo;concepto;importe\n"+movs.map(m=>
+  `${m.date};${m.type};${m.concept};${String(m.amount).replace(".",",")}`).join("\n");
+ download("economia_"+farm().name.replace(/\s+/g,"_")+".csv","\ufeff"+csv,"text/csv;charset=utf-8")}
+
 /* copia de seguridad */
 function exportJSON(){download("ovinoext-copia-"+today()+".json",JSON.stringify(DB,null,2),"application/json")}
 async function importJSON(){const f=document.getElementById("importFile").files[0];
@@ -505,9 +568,9 @@ function renderAll(){
  document.getElementById("summary").innerHTML=
   `<div class="stats"><div><b>${alive}</b>animales vivos</div><div><b>${bajas}</b>bajas</div><div><b>${partos}</b>partos</div></div>
    <p class="small">Empieza dando de alta animales o importando el CSV del lector en la pestaña Rebaño.</p>`;
- renderAnimals();renderBajas();renderPartos();renderWeights();renderTratamientos();renderStats();renderCiclos()}
+ renderAnimals();renderBajas();renderPartos();renderWeights();renderTratamientos();renderStats();renderCiclos();renderAvisos();renderEconomia()}
 document.getElementById("farmSel").addEventListener("change",e=>{DB.activeFarm=+e.target.value;save();renderAll()});
-document.getElementById("bDate").value=today();document.getElementById("pDate").value=today();document.getElementById("tDate").value=today();document.getElementById("cStart").value=today();document.getElementById("cEnd").value=today();
+document.getElementById("bDate").value=today();document.getElementById("pDate").value=today();document.getElementById("tDate").value=today();document.getElementById("cStart").value=today();document.getElementById("cEnd").value=today();document.getElementById("mDate").value=today();
 const now=new Date();document.getElementById("qYear").value=now.getFullYear();
 document.getElementById("qQ").value=Math.floor(now.getMonth()/3)+1;
 showTab("inicio");
